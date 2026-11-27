@@ -29,6 +29,7 @@ if(CONFIG_BT AND CONFIG_ZEPHYR_WORK_QUEUE)
   set(ZBLUE_CSRCS)
 
   nuttx_add_library(zblue)
+  target_compile_definitions(zblue PRIVATE CONFIG_ZBLUE_API_PREFIX_ENABLE=1)
 
   list(
     APPEND

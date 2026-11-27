@@ -847,6 +847,7 @@ if(CONFIG_BT)
   endif()
 
   nuttx_add_library(zblue)
+  target_compile_definitions(zblue PRIVATE CONFIG_ZBLUE_API_PREFIX_ENABLE=1)
 
   target_sources(zblue PRIVATE ${CSRCS})
   target_include_directories(zblue PRIVATE ${INCDIR})
