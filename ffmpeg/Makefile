@@ -18,6 +18,7 @@ ifeq ($(DST_PATH),)
   BIN := $(APPDIR)/staging/libffmpeg.a
   # configure in place
   DST_PATH := ffmpeg
+  FFMPEG_OUT_OF_TREE :=
 else
   # configure out of tree
   DST_PATH = $(realpath $(DST_PATH))
@@ -25,6 +26,7 @@ else
   BIN := $(DST_PATH)/libffmpeg.a
   # enable Application.mk PREFIX
   PREFIX := $(DST_PATH)$(DELIM)
+  FFMPEG_OUT_OF_TREE := y
 endif
 
 FFMPEG_CONFIG_SCRIPT := $(CURDIR)$(DELIM)configure
@@ -295,6 +297,66 @@ $(DST_PATH)/ffbuild/config.mak:
 		--ld=echo --pkg-config=: assert_level=3 $(CFG_CMDS)                          \
 		"$(CONFIG_LIB_FFMPEG_CONFIGURATION)"
 
+ifneq ($(findstring --enable-hardcoded-tables,$(CONFIG_LIB_FFMPEG_CONFIGURATION)),)
+FFMPEG_TABLEGEN_DIR := $(CURDIR)
+FFMPEG_TABLEGEN_CC := $(if $(HOSTCC),$(HOSTCC),cc)
+FFMPEG_TABLEGEN_CFLAGS := -std=c17 -Wall -O2 -D_ISOC11_SOURCE \
+                           -D_POSIX_C_SOURCE=200112 -D_XOPEN_SOURCE=600 \
+                           -Dav_calloc=calloc
+FFMPEG_TABLEGEN_CONFIG := $(FFMPEG_TABLEGEN_DIR)/tablegen_config.h
+FFMPEG_TABLEGEN_NAMES := aacps aacps_fixed cbrt cbrt_fixed dv motionpixels \
+                         mpegaudio pcm qdm2 sinewin sinewin_fixed
+FFMPEG_TABLEGEN_HEADERS := $(addprefix $(DST_PATH)/libavcodec/, \
+                            $(addsuffix _tables.h,$(FFMPEG_TABLEGEN_NAMES))) \
+                           $(DST_PATH)/libavcodec/mpegaudiodec_common_tables.h
+FFMPEG_TABLEGEN_DEPS := $(FFMPEG_TABLEGEN_CONFIG) \
+                        $(DST_PATH)/ffbuild/config.mak \
+                        $(wildcard $(SRC_PATH)/libavcodec/*_tablegen.h \
+                                   $(SRC_PATH)/libavcodec/*_tablegen_template.c) \
+                        $(SRC_PATH)/libavcodec/aac_defines.h \
+                        $(SRC_PATH)/libavcodec/qdm2data.h \
+                        $(SRC_PATH)/libavcodec/tableprint.h \
+                        $(SRC_PATH)/libavcodec/tableprint_vlc.h \
+                        $(SRC_PATH)/libavutil/tablegen.h
+
+$(DST_PATH)/libavcodec/pcm_tables.h: HOSTCFLAGS += -DFFMPEG_TABLEGEN_PCM
+
+$(DST_PATH)/libavcodec/%_tables.h: $(SRC_PATH)/libavcodec/%_tablegen.c \
+                                   $(FFMPEG_TABLEGEN_DEPS)
+	$(Q)mkdir -p $(@D)
+	$(Q)set -e; trap 'rm -f $@.gen $@.tmp' EXIT; \
+		$(FFMPEG_TABLEGEN_CC) $(FFMPEG_TABLEGEN_CFLAGS) $(HOSTCFLAGS) \
+		-include $(FFMPEG_TABLEGEN_CONFIG) -I$(DST_PATH) -I$(SRC_PATH) \
+		$< -lm -o $@.gen; \
+		$@.gen > $@.tmp; \
+		mv $@.tmp $@
+
+$(DST_PATH)/libavcodec/dv_tables.h: $(SRC_PATH)/libavcodec/dv_tablegen.c \
+                                    $(SRC_PATH)/libavcodec/dvdata.c \
+                                    $(SRC_PATH)/libavcodec/dvdata.h \
+                                    $(FFMPEG_TABLEGEN_DEPS)
+	$(Q)mkdir -p $(@D)
+	$(Q)set -e; trap 'rm -f $@.gen $@.tmp' EXIT; \
+		$(FFMPEG_TABLEGEN_CC) $(FFMPEG_TABLEGEN_CFLAGS) $(HOSTCFLAGS) \
+		-include $(FFMPEG_TABLEGEN_CONFIG) -I$(DST_PATH) -I$(SRC_PATH) \
+		$< $(SRC_PATH)/libavcodec/dvdata.c -lm -o $@.gen; \
+		$@.gen > $@.tmp; \
+		mv $@.tmp $@
+
+$(DST_PATH)/libavcodec/mpegaudiodec_common_tables.h: \
+		$(FFMPEG_TABLEGEN_DIR)/tablegen_mpegaudiodec_common.c \
+		$(FFMPEG_TABLEGEN_DEPS)
+	$(Q)mkdir -p $(@D)
+	$(Q)set -e; trap 'rm -f $@.gen $@.tmp' EXIT; \
+		$(FFMPEG_TABLEGEN_CC) $(FFMPEG_TABLEGEN_CFLAGS) $(HOSTCFLAGS) \
+		-include $(FFMPEG_TABLEGEN_CONFIG) -I$(DST_PATH) -I$(SRC_PATH) \
+		$< -lm -o $@.gen; \
+		$@.gen > $@.tmp; \
+		mv $@.tmp $@
+
+context:: $(FFMPEG_TABLEGEN_HEADERS)
+endif
+
 context:: $(DST_PATH)/ffbuild/config.mak $(DST_PATH)/libavutil/ffversion.h
 ifneq ($(DST_PATH),)
 	@$(eval ALL_SRCS = $(ASRCS) $(CSRCS) $(MAINSRC) $(NASRCS))
@@ -304,14 +366,17 @@ endif
 depend:: $(NASRCS)
 
 clean_context::
-	$(call DELFILE, $(SRC_PATH)/Makefile)
-	$(call DELFILE, $(SRC_PATH)/doc/config.texi)
+	$(call DELFILE, $(DST_PATH)/doc/config.texi)
+ifeq ($(FFMPEG_OUT_OF_TREE),y)
+	$(call DELFILE, $(DST_PATH)/Makefile)
+endif
 
 distclean:: clean_context
-	rm -f $(SRC_PATH)/config.asm
-	rm -f $(SRC_PATH)/config.h $(SRC_PATH)/config_components.h $(SRC_PATH)/.version
-	rm -f $(SRC_PATH)/ffbuild/.config $(SRC_PATH)/ffbuild/config*
-	rm -f $(SRC_PATH)/libavutil/avconfig.h  $(SRC_PATH)/libavutil/ffversion.h
-	find ./ -name "*_list.c" | xargs rm -f
+	rm -f $(DST_PATH)/config.asm
+	rm -f $(DST_PATH)/config.h $(DST_PATH)/config_components.h $(DST_PATH)/.version
+	rm -f $(DST_PATH)/ffbuild/.config $(DST_PATH)/ffbuild/config*
+	rm -f $(DST_PATH)/libavutil/avconfig.h $(DST_PATH)/libavutil/ffversion.h
+	rm -f $(DST_PATH)/libavcodec/*_tables.h
+	find $(DST_PATH) -name "*_list.c" -exec rm -f {} +
 
 include $(APPDIR)/Application.mk
