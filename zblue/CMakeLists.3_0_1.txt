@@ -97,6 +97,7 @@ if(CONFIG_BT AND CONFIG_ZEPHYR_WORK_QUEUE)
     ${ZBLUE_DIR}subsys/bluetooth/mesh
     ${ZBLUE_DIR}subsys/bluetooth/common
     ${ZBLUE_DIR}subsys/testsuite/ztest/include
+    ${NUTTX_APPS_DIR}/crypto/mbedtls/mbedtls/include
     ${NUTTX_APPS_DIR}/crypto/tinycrypt/tinycrypt/lib/include)
 
   if(CONFIG_BT_HCI)

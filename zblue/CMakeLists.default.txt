@@ -58,6 +58,7 @@ if(CONFIG_BT)
     ${ZBLUE_DIR}/subsys/bluetooth/mesh
     ${ZBLUE_DIR}/subsys/bluetooth/services
     ${ZBLUE_DIR}/subsys/testsuite/ztest/include
+    ${NUTTX_APPS_DIR}/crypto/mbedtls/mbedtls/include
     ${NUTTX_APPS_DIR}/crypto/tinycrypt/tinycrypt/lib/include)
 
   set(CSRCS
