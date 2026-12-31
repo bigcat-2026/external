@@ -162,6 +162,7 @@ if(CONFIG_BT AND CONFIG_ZEPHYR_WORK_QUEUE)
         ${ZBLUE_SUBDIR}/host/uuid.c
         ${ZBLUE_SUBDIR}/host/addr.c
         ${ZBLUE_SUBDIR}/host/buf.c
+        ${ZBLUE_SUBDIR}/host/data.c
         ${ZBLUE_SUBDIR}/host/hci_core.c
         ${ZBLUE_SUBDIR}/host/hci_common.c
         ${ZBLUE_SUBDIR}/host/id.c)
@@ -175,7 +176,11 @@ if(CONFIG_BT AND CONFIG_ZEPHYR_WORK_QUEUE)
       endif()
 
       if(CONFIG_BT_HOST_CRYPTO)
-        list(APPEND ZBLUE_CSRCS ${ZBLUE_SUBDIR}/host/crypto.c)
+        if(NOT EXISTS "${ZBLUE_SUBDIR}/host/crypto_tc.c" OR CONFIG_BT_USE_PSA_API)
+          list(APPEND ZBLUE_CSRCS ${ZBLUE_SUBDIR}/host/crypto_psa.c)
+        else()
+          list(APPEND ZBLUE_CSRCS ${ZBLUE_SUBDIR}/host/crypto_tc.c)
+        endif()
       else()
         list(APPEND ZBLUE_CSRCS ${ZBLUE_DIR}/port/subsys/bluetooth/crypto.c)
       endif()
